@@ -1,0 +1,50 @@
+
+name: Build Electro-Magic Tools Port
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Download required mods
+        run: |
+          mkdir -p libs
+
+          IC2_URL=$(curl -fsSL \
+            https://api.github.com/repos/EugeneHeisst/industrialcraft-port/releases/latest \
+            | jq -r '[.assets[] | select(.name | test("^industrialcraft2-modern-.*\\.jar$"))][0].browser_download_url')
+
+          TC4_URL=$(curl -fsSL \
+            https://api.github.com/repos/EugeneHeisst/thaumcraft-port/releases/latest \
+            | jq -r '[.assets[] | select(.name | test("^tc4modern-.*\\.jar$"))][0].browser_download_url')
+
+          test -n "$IC2_URL" && test "$IC2_URL" != "null"
+          test -n "$TC4_URL" && test "$TC4_URL" != "null"
+
+          curl -fL "$IC2_URL" -o libs/industrialcraft2-modern-0.1.23.jar
+          curl -fL "$TC4_URL" -o libs/tc4modern-0.17.178.jar
+
+      - name: Build mod
+        run: chmod +x ./gradlew && ./gradlew clean build
+
+      - name: Upload JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: Electro-Magic-Tools-Port
+          path: build/libs/electro-magic-tools-modern-*.jar
+          if-no-files-found: error
